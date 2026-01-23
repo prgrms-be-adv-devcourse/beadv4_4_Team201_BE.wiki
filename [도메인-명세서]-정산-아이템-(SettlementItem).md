@@ -74,7 +74,7 @@
 
 ---
 
-## [부록 1] 정산 항목 유형 정의 (SettlementItemType)
+# [부록 1] 정산 항목 유형 정의 (SettlementItemType)
 | 항목 유형 (Type) | 수수료 반영 | 금액 부호 | 산정 로직 |
 |:---|:---|:---|:---|
 | ITEM_PAYMENT | YES | + | totalAmount × 고정 요율(%) 기반 신규 계산 |
@@ -83,7 +83,7 @@
 - **[계산 규칙]** 모든 수수료는 **반올림(Round)** 처리하여 1원 단위로 확정합니다.
 - **[정합성 검증]** `totalAmount = platformFee + pgFee + settlementAmount` 공식을 상시 만족해야 합니다.
 
-## [부록 2] 금액 산정 상세 로직 (고정 요율제 기준)
+# [부록 2] 금액 산정 상세 로직 (고정 요율제 기준)
 | 필드명 | 산정 공식 | 비고 |
 | :--- | :--- | :--- |
 | **platformFee** | `totalAmount` × `fixedPlatformFeeRate` | 서비스 이용료 (판매자별/전체 고정 요율) |
