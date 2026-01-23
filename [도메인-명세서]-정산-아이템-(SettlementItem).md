@@ -4,6 +4,7 @@
 
 # 1. 필드 명세 (Field Specifications)
 ## 1.1 식별자 및 연관 정보
+
 | 필드명 | 타입 | 설명 | 제약 사항 |
 |:---|:---|:---|:---|
 | `id` | `Long` | 정산 아이템 고유 식별자 | PK |
@@ -17,6 +18,7 @@
 | `transactionKey` | `String` | PG 트랜잭션 식별자 | **멱등성 보장용 키 (Idempotency Key)** |
 
 ## 1.2 비즈니스 금액 및 속성
+
 | 필드명 | 타입 | 설명 | 비고 |
 |:---|:---|:---|:---|
 | `type` | `SettlementItemType` | 정산 발생 원인 | [부록 1] 참고 |
@@ -29,15 +31,16 @@
 
 ---
 
-2. 상태 정의 및 전이 시나리오 (State Transitions)
-2.1 상태 정의
+# 2. 상태 정의 및 전이 시나리오 (State Transitions)
+## 2.1 상태 정의
 1. ACCUMULATED: 결제 완료 후 가산정 데이터 생성 완료.
 2. READY: 배송 완료/구매 확정 등 비즈니스 정산 조건 충족.
 3. IN_PROGRESS: 정산 마스터에 포함되어 지급 승인 절차가 진행 중인 상태.
 4. COMPLETE: 판매자 계좌 입금 완료.
 5. CANCELLED: 정산 전 단계에서 취소되어 무효화됨.
 
-2.2 취소 및 환불 처리 시나리오
+## 2.2 취소 및 환불 처리 시나리오
+
 주문 취소 시점의 정산 아이템 상태에 따라 처리 방식이 물리적 취소 또는 회계적 상쇄로 분기됩니다.
 
 | 상황 | 원천 아이템 상태 | 조치 사항 (Action) | 비고 |
@@ -48,20 +51,21 @@
 ---
 
 # 3. 핵심 비즈니스 규칙 (Business Rules)
-3.1 데이터 불변성 (Immutability)
+## 3.1 데이터 불변성 (Immutability)
 - IN_PROGRESS 이상의 상태가 된 아이템은 금액 필드를 절대 수정할 수 없습니다.
 - 오류 정정이나 환불이 필요한 경우 반드시 반대 성격의 `DEDUCTION_REFUND` 아이템을 생성합니다.
 
-3.2 역산 및 추적 원칙 (Traceability)
+## 3.2 역산 및 추적 원칙 (Traceability)
 - DEDUCTION_REFUND 생성 시, 과거 수수료율 정책과의 충돌을 방지하기 위해 당시 적용된 수수료를 그대로 역산`(* -1)` 합니다.
 - originId를 통해 결제와 취소 간의 데이터 이력(Lineage)을 명확히 보존합니다.
 
-3.3 이월 정산 (Carry-over)
+## 3.3 이월 정산 (Carry-over)
 - 특정 주기 내 합산 금액이 마이너스(-)인 경우, 해당 잔액은 READY 상태로 이월되거나 차기 정산 주기에 합산되어 차감됩니다.
 
 ---
 
-4. 주요 도메인 로직 (Core Methods)
+#4. 주요 도메인 로직 (Core Methods)
+
 - calculate(): 유형별 수수료 정책에 따른 금액 산출 및 검증.
 - ready(): 구매 확정 등 조건 충족 시 상태를 READY로 전환.
 - linkMaster(masterId): 정산 마스터와 결합 시 IN_PROGRESS로 전환 및 settlementId 할당.
