@@ -1,6 +1,6 @@
 # Payment 이벤트 상세 명세
 
-> 📄 **상위 문서**: [Payment 도메인 명세](./payment-domain-spec.md)
+> 📄 **상위 문서**: [Payment 도메인 명세](https://github.com/prgrms-be-adv-devcourse/beadv4_4_Team201_BE/wiki/%EA%B2%B0%EC%A0%9C-%EB%AA%A8%EB%93%88-%EB%8F%84%EB%A9%94%EC%9D%B8-%EC%84%A4%EA%B3%84)
 
 ---
 
