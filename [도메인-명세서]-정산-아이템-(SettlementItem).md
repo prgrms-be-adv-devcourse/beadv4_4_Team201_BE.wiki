@@ -64,7 +64,7 @@
 
 ---
 
-#4. 주요 도메인 로직 (Core Methods)
+# 4. 주요 도메인 로직 (Core Methods)
 
 - calculate(): 유형별 수수료 정책에 따른 금액 산출 및 검증.
 - ready(): 구매 확정 등 조건 충족 시 상태를 READY로 전환.
