@@ -1,6 +1,7 @@
 정산 아이템은 주문 상품 단위의 원천 거래를 바탕으로, 플랫폼 수수료와 PG 수수료를 계산하여 실제 판매자에게 지급해야 할 금액을 기록하는 최소 회계 단위입니다.
 
 ---
+
 # 1. 필드 명세 (Field Specifications)
 ## 1.1 식별자 및 연관 정보
 | 필드명 | 타입 | 설명 | 제약 사항 |
@@ -66,6 +67,7 @@
 - linkMaster(masterId): 정산 마스터와 결합 시 IN_PROGRESS로 전환 및 settlementId 할당.
 - cancel(): 정산 확정 전 단계에서 데이터 무효화.
 - complete(): 지급 완료 시 COMPLETED로 전환.
+
 ---
 
 ## [부록 1] 정산 항목 유형 정의 (SettlementItemType)
