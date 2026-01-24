@@ -6,9 +6,9 @@
 | **핵심 엔티티** | `Order`, `OrderItem` |
 | **특이사항** | 인증/인가 모듈과 멤버 모듈이 분리되어 있어, `buyerId`, `sellerId` 등 식별자 위주로 참조 |
 
-## 📦 엔티티 명세 (Entity Specification)
+## 📦 엔티티 명세
 
-### 1. Order (주문 기본)
+### 1. Order
 주문 전체의 상태와 결제 요약을 관리하는 Root 엔티티입니다.
 
 | 필드 | 타입 | Nullable | 설명 | 예시 |
@@ -24,7 +24,7 @@
 | `confirmedAt` | `LocalDateTime`| `true` | 최종 구매 확정 일시 | `2026-01-25 03:00:00` |
 | `cancelledAt` | `LocalDateTime`| `true` | 주문 취소 일시 | |
 
-### 2. OrderItem (주문 품목)
+### 2. OrderItem
 주문 내 개별 상품(일반 상품, 펀딩, 쿠폰 등)에 대한 상세 정보를 관리합니다.
 
 | 필드 | 타입 | Nullable | 설명 | 예시 |
@@ -43,7 +43,7 @@
 
 ## 📦 상태 정의 및 전이
 
-### 1. OrderStatus (주문 상태)
+### 1. OrderStatus
 
 | 값 | 설명 | 비고 |
 | --- | --- | --- |
@@ -76,9 +76,9 @@
 
 ---
 
-## 📦 도메인 간 연관 관계 (Purchase & Payment)
+## 📦 도메인 간 연관 관계
 
-주문(Purchase) 도메인과 결제(Payment) 도메인은 서로 독립적이지만 `paymentKey`와 이벤트를 통해 느슨하게 결합됩니다.
+`paymentKey`와 이벤트를 통해 느슨하게 결합됩니다.
 
 | 구분 | Purchase (Order) | Payment |
 | --- | --- | --- |
@@ -103,7 +103,7 @@
 
 --- 
 
-## 📦 연동 흐름 도식화 (Integration Flow)
+## 📦 연동 흐름 도식화 
 
 ### 1. 주문 및 결제 프로세스
 주문 생성부터 결제 완료까지의 데이터 흐름입니다.
@@ -145,13 +145,13 @@ sequenceDiagram
 
 --- 
 
-## 📦 Order(Purchase) 도메인 부속 명세
+## 📦 Order 도메인 부속 명세
 
 ### 1. 공통 타입 (Shared Enums)
 
 주문 및 결제 프로세스에서 사용되는 비즈니스 분류 체계입니다.
 
-#### 1.1. PaymentMethod (결제 수단)
+#### 1.1. PaymentMethod
 
 주문 시 선택 가능한 결제 방식입니다.
 
@@ -167,7 +167,7 @@ sequenceDiagram
 | `DEPOSIT` | 예치금 결제 | 서비스 내부 예치금 사용 |
 | `POINT` | 포인트 결제 | 서비스 내부 포인트 사용 |
 
-#### 1.2. TargetType (주문 대상 유형)
+#### 1.2. TargetType
 
 `OrderItem`이 참조하는 실제 상품이나 컨텐츠의 종류입니다.
 
@@ -178,7 +178,7 @@ sequenceDiagram
 | `DEPOSIT` | 예치금 | 예치금 충전 시 사용 |
 | `COUPON` | 쿠폰 | 쿠폰 구매 시 사용 |
 
-## 2. 값 객체 (Value Objects)
+## 2. 값 객체 
 
 도메인의 핵심 비즈니스 제약 조건을 포함하는 불변 객체입니다.
 
@@ -220,7 +220,7 @@ sequenceDiagram
 
 ---
 
-## 📦 향후 개선 사항 (Future Improvements)
+## 📦 향후 개선 사항 
 *   **검증 강화**: 결제 요청 전 이미 결제된 주문인지, 해당 펀딩이 만료되었는지에 대한 철저한 유효성 검사 추가.
 *   **부분 취소 구현**: `PARTIAL_CANCELED` 상태 도입 및 부분 취소 후 남은 금액에 대한 신규 주문 생성 메커니즘 구축.
 *   **만료 정책 고도화**: 단순 삭제 방식에서 이력 보존을 위한 상태 변경 방식으로의 전환 검토.
