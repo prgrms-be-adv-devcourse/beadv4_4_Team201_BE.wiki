@@ -95,7 +95,7 @@
 3. **생성 규칙**: 
    - `createPaymentItem` 호출 시 수량은 최소 1개, 금액은 0원보다 커야 합니다.
 
-## [부록 1] 정산 항목 유형 정의 (SettlementItemType)
+# [부록 1] 정산 항목 유형 정의 (SettlementItemType)
 | 항목 유형 (Type) | 수수료 반영 | 금액 부호 | 산정 로직 |
 |:---|:---|:---|:---|
 | ITEM_PAYMENT | YES | + | totalAmount × 고정 요율(%) 기반 신규 계산 |
