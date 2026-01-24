@@ -36,7 +36,7 @@
 | `id` | `Long` | false | 품목 PK |  |
 | `orderId` | `Long` | false | 연관 주문 ID (FK) |  |
 | `targetSnapshotId` | `Long` | false | 주문 당시 상품/컨텐츠 스냅샷 ID |  |
-| `targetType` | `TargetType` | false | 아이템 유형 (FUNDING, ITEM 등) | `FUNDING`,`FUNDING`,`DEPOSIT`,`COUPON`  |
+| `targetType` | `TargetType` | false | 아이템 유형 | **bc:shared:VO** - `PRODUCT`,`FUNDING`,`DEPOSIT`,`COUPON`  |
 | `sellerId` | `Long` | false | 판매자/대상자 식별자 |  |
 | `receiverId` | `Long` | false | 수령인/확정 주체 식별자 |  |
 | `price` | `Money` | false | 단가 | **bc:shared:VO** |
@@ -96,7 +96,7 @@
 
 --- 
 
-# ※ Order(Purchase) 도메인 부속 명세
+# 📦 Order(Purchase) 도메인 부속 명세
 
 ## 1. 공통 타입 (Shared Enums)
 
