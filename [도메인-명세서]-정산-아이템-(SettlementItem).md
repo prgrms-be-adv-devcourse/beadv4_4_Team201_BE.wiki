@@ -1,91 +1,102 @@
-정산 아이템은 주문 상품 단위의 원천 거래를 바탕으로, 플랫폼 수수료와 PG 수수료를 계산하여 실제 판매자에게 지급해야 할 금액을 기록하는 최소 회계 단위입니다.
-
----
+`SettlementItem`은 정산 처리의 최소 단위가 되는 도메인 모델로, 주문 상품 정보를 기반으로 결제 및 정산 금액, 처리 상태를 관리합니다.
 
 # 1. 필드 명세 (Field Specifications)
-## 1.1 식별자 및 연관 정보
-
-| 필드명 | 타입 | 설명 | 제약 사항 |
-|:---|:---|:---|:---|
-| `id` | `Long` | 정산 아이템 고유 식별자 | PK |
-| `orderItemId` | `Long` | 주문 상품 식별자 | **비즈니스 유니크 키 (1:1)** |
-| `orderId` | `Long` | 주문 식별자 | 추적용 연관 키 |
-| `orderNumber` | `String` | 비즈니스 주문 번호 | CS 및 외부 대조용 스냅샷 |
-| `sellerId` | `Long` | 판매자 식별자 | 정산 지급 대상 결정 키 |
-| `settlementId` | `Long` | 정산 마스터 식별자 | IN_PROGRESS 진입 시 할당 (FK) |
-| `originId` | `Long` | 원천 정산 아이템 ID | DEDUCTION_REFUND 유형 시 필수 참조 (Self-Ref) |
-| `paymentKey` | `String` | PG 결제 식별자 | 결제 건 전체 식별 키 |
-| `transactionKey` | `String` | PG 트랜잭션 식별자 | **멱등성 보장용 키 (Idempotency Key)** |
-
-## 1.2 비즈니스 금액 및 속성
+## 1. 기본 필드 (Common Fields)
 
 | 필드명 | 타입 | 설명 | 비고 |
-|:---|:---|:---|:---|
-| `type` | `SettlementItemType` | 정산 발생 원인 | [부록 1] 참고 |
-| `status` | `SettlementItemStatus` | 진행 상태 | ACCUMULATED, READY, IN_PROGRESS, COMPLETED, CANCELLED |
-| `settlementDate` | `LocalDateTime` | 정산 예정일 | 정산 프로세스 실행 가능 기준일 |
-| `totalAmount` | `Money` | 총 판매 금액 | 상품가 × 수량 |
-| `platformFee` | `Money` | 플랫폼 수수료 | 우리 서비스 중개 이용료 (₩) |
-| `pgFee` | `Money` | PG 결제 수수료 | 결제 대행사 수수료 (₩) |
-| `settlementAmount`| `Money` | **최종 정산 금액** | `totalAmount - platformFee - pgFee` |
+| :--- | :--- | :--- | :--- |
+| `id` | `Long` | 정산 항목 식별자 | BaseDomainModel 상속 |
+| `type` | `SettlementItemType` | 정산 항목 유형 | **2.1 상태 명세** 참고 |
+| `status` | `SettlementItemStatus` | 정산 항목 상태 | **[부록 2]** 참고 |
+| `originId` | `Long` | 원천 데이터 ID | 취소/변경 시 참조되는 원본 ID |
+| `occurredAt` | `LocalDateTime` | 항목 생성 일시 | 시스템 생성 시점 |
+| `expectedDate` | `LocalDate` | 정산 예정일 | 정산 주기 정책에 따른 날짜 |
 
 ---
 
-# 2. 상태 정의 및 전이 시나리오 (State Transitions)
-## 2.1 상태 정의
-1. ACCUMULATED: 결제 완료 후 가산정 데이터 생성 완료.
-2. READY: 배송 완료/구매 확정 등 비즈니스 정산 조건 충족.
-3. IN_PROGRESS: 정산 마스터에 포함되어 지급 승인 절차가 진행 중인 상태.
-4. COMPLETE: 판매자 계좌 입금 완료.
-5. CANCELLED: 정산 전 단계에서 취소되어 무효화됨.
+## 2. 상세 정보 그룹 (Value Objects)
 
-## 2.2 취소 및 환불 처리 시나리오
+### 2.1 주문 정보 (OrderItemInfo)
+| 필드명 | 타입 | 설명 | 제약 조건 |
+| :--- | :--- | :--- | :--- |
+| `sellerId` | `Long` | 판매자 고유 식별자 | 필수 (Not Null) |
+| `orderId` | `Long` | 주문 ID | - |
+| `orderNumber` | `String` | 주문 번호 | - |
+| `orderItemId` | `Long` | 주문 상품 ID | - |
+| `quantity` | `Long` | 주문 수량 | 1개 이상 |
+| `totalAmount` | `Money` | 총 주문 금액 (판매가 * 수량) | 0원 초과 |
+| `orderedAt` | `LocalDateTime` | 고객 주문 일시 | - |
 
-주문 취소 시점의 정산 아이템 상태에 따라 처리 방식이 물리적 취소 또는 회계적 상쇄로 분기됩니다.
+### 2.2 결제 정보 (PaymentInfo)
+*`PENDING` 상태에서는 조회 불가*
 
-| 상황 | 원천 아이템 상태 | 조치 사항 (Action) | 비고 |
-|:---|:---|:---|:---|
-| 정산 확정 전 취소 | ACCUMULATED, READY | 기존 아이템 상태를 **CANCELLED**로 변경 | 정산 대상에서 제외 | 
-| 정산 중/후 환불 | IN_PROGRESS, COMPLETED | DEDUCTION_REFUND 타입의 신규 아이템 생성 | 차기 정산 시 마이너스 차감 |
+| 필드명 | 타입 | 설명 | 비고 |
+| :--- | :--- | :--- | :--- |
+| `paymentKey` | `String` | 외부 결제 고유 키 | PG사 승인 번호 등 |
+| `transactionKey` | `String` | 거래 식별 키 | - |
+| `paymentMethodType`| `PaymentMethodType`| 결제 수단 | CARD, TRANSFER 등 |
+| `paidAt` | `LocalDateTime` | 실제 결제 완료 일시 | - |
+
+### 2.3 금액 정보 (AmountInfo)
+*`PENDING` 상태 또는 결제 전 `CANCELLED` 시 조회 불가*
+
+| 필드명 | 타입 | 설명 | 비고 |
+| :--- | :--- | :--- | :--- |
+| `platformFee` | `Money` | 서비스 이용 수수료 | - |
+| `pgFee` | `Money` | 전자결제대행 수수료 | - |
+| `settlementAmount` | `Money` | 실 정산 금액 | 입금 예정액 (판매가 - 수수료) |
+
+---
+
+## 3. 정산 및 취소 프로세스 필드
+
+| 필드명 | 타입 | 설명 | 제약 조건 |
+| :--- | :--- | :--- | :--- |
+| `settlementId` | `Long` | 정산 배치 그룹 ID | `COMPLETED` 상태 필수 |
+| `settledAt` | `LocalDateTime` | 정산 처리 완료 시각 | `COMPLETED` 상태 필수 |
+| `cancelledAt` | `LocalDateTime` | 결제 취소 시각 | `CANCELLED` 상태 필수 |
 
 ---
 
-# 3. 핵심 비즈니스 규칙 (Business Rules)
-## 3.1 데이터 불변성 (Immutability)
-- IN_PROGRESS 이상의 상태가 된 아이템은 금액 필드를 절대 수정할 수 없습니다.
-- 오류 정정이나 환불이 필요한 경우 반드시 반대 성격의 `DEDUCTION_REFUND` 아이템을 생성합니다.
-
-## 3.2 역산 및 추적 원칙 (Traceability)
-- DEDUCTION_REFUND 생성 시, 과거 수수료율 정책과의 충돌을 방지하기 위해 당시 적용된 수수료를 그대로 역산`(* -1)` 합니다.
-- originId를 통해 결제와 취소 간의 데이터 이력(Lineage)을 명확히 보존합니다.
-
-## 3.3 이월 정산 (Carry-over)
-- 특정 주기 내 합산 금액이 마이너스(-)인 경우, 해당 잔액은 READY 상태로 이월되거나 차기 정산 주기에 합산되어 차감됩니다.
-
----
-
-# 4. 주요 도메인 로직 (Core Methods)
-
-- calculate(): 유형별 수수료 정책에 따른 금액 산출 및 검증.
-- ready(): 구매 확정 등 조건 충족 시 상태를 READY로 전환.
-- linkMaster(masterId): 정산 마스터와 결합 시 IN_PROGRESS로 전환 및 settlementId 할당.
-- cancel(): 정산 확정 전 단계에서 데이터 무효화.
-- complete(): 지급 완료 시 COMPLETED로 전환.
+# 2. 정산 아이템 상태 정의
+## 2.1 상태 명세 (State Specifications)
+| 상태명 | 의미 | 정의 및 설명 | 비즈니스 규칙 및 제약 |
+| :--- | :--- | :--- | :--- |
+| **PENDING** | 주문 생성 | 주문이 접수되었으나 아직 결제가 완료되지 않은 초기 상태 | 결제 정보(`PaymentInfo`) 및 금액 정보(`AmountInfo`)가 존재하지 않음 |
+| **ACCUMULATED** | 결제 완료 | 결제가 성공적으로 처리되어 정산 대상 데이터로 적재된 상태 | 결제 정보와 수수료 계산이 완료되어 금액 정보가 생성됨 |
+| **READY** | 정산 대기 | 정산 확정 처리(구매 확정 등)가 완료되어 정산 실행을 기다리는 상태 | `expectedDate`(정산 예정일)가 확정된 상태 |
+| **IN_PROGRESS** | 정산 중 | 실제 정산 지급 처리가 진행 중인 상태 | 정보 수정이 제한되며, 외부 시스템(은행/PG)과 연동 중 |
+| **COMPLETED** | 정산 완료 | 판매자에게 대금 지급이 최종 완료된 상태 | `settlementId`와 `settledAt` 정보가 필수로 존재해야 함 |
+| **CANCELLED** | 취소됨 | 주문 취소 또는 반품으로 인해 정산이 무효화된 상태 | `cancelledAt` 정보를 포함하며, 정산 대상에서 제외됨 |
 
 ---
-# 5. 부록
+
+## 2.2 상태 전환 흐름 (State Transition)
+
+1. **정상 흐름**: 
+   `PENDING` → `ACCUMULATED` → `READY` → `IN_PROGRESS` → `COMPLETED`
+   
+2. **취소 흐름**: 
+   - `PENDING` 상태에서 취소 시 바로 `CANCELLED` (금액 정보 없음)
+   - `ACCUMULATED` 또는 `READY` 상태에서 취소 시 `CANCELLED` (기존 정산 데이터 역분개 필요)
+
+3. **조회 제약 사항**:
+   * **금액 조회**: `ACCUMULATED` 상태 이후부터 가능합니다.
+   * **정산 결과 조회**: `COMPLETED` 상태에서만 정산 ID 및 완료 일시 확인이 가능합니다.
+
+# 3. 도메인 비즈니스 규칙
+
+1. **상태 무결성**: 
+   - `PENDING` 상태일 때는 결제/금액/정산 관련 데이터가 모두 비어있어야 합니다.
+2. **조회 권한**: 
+   - 정산 완료 정보(`settlementId` 등)는 `COMPLETED` 상태에서만 접근 가능합니다.
+   - 금액 정보(`AmountInfo`)는 `PENDING` 상태에서는 접근할 수 없습니다.
+   - 결제 정보(`PaymentInfo`)는 `PENDING` 상태에서는 접근할 수 없습니다.
+3. **생성 규칙**: 
+   - `createPaymentItem` 호출 시 수량은 최소 1개, 금액은 0원보다 커야 합니다.
+
 ## [부록 1] 정산 항목 유형 정의 (SettlementItemType)
 | 항목 유형 (Type) | 수수료 반영 | 금액 부호 | 산정 로직 |
 |:---|:---|:---|:---|
 | ITEM_PAYMENT | YES | + | totalAmount × 고정 요율(%) 기반 신규 계산 |
 | DEDUCTION_REFUND | YES | - | originId 데이터의 금액/수수료를 복사 후 -1 곱함 |
-
-- **[계산 규칙]** 모든 수수료는 **반올림(Round)** 처리하여 1원 단위로 확정합니다.
-- **[정합성 검증]** `totalAmount = platformFee + pgFee + settlementAmount` 공식을 상시 만족해야 합니다.
-
-## [부록 2] 금액 산정 상세 로직 (고정 요율제 기준)
-| 필드명 | 산정 공식 | 비고 |
-| :--- | :--- | :--- |
-| **platformFee** | `totalAmount` × `fixedPlatformFeeRate` | 서비스 이용료 (판매자별/전체 고정 요율) |
-| **pgFee** | `totalAmount` × `pgFeeRate` | 결제 수단별(카드, 계좌이체 등) 계약 요율 |
-| **settlementAmount** | `totalAmount` - (`platformFee` + `pgFee`) | 판매자 최종 지급액 |
