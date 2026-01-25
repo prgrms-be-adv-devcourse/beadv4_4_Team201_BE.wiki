@@ -69,6 +69,63 @@
 | **COMPLETED** | 정산 완료 | 판매자에게 대금 지급이 최종 완료된 상태 | `settlementId`와 `settledAt` 정보가 필수로 존재해야 함 |
 | **CANCELLED** | 취소됨 | 주문 취소 또는 반품으로 인해 정산이 무효화된 상태 | `cancelledAt` 정보를 포함하며, 정산 대상에서 제외됨 |
 
+## 2.2 상태 전이 다이어그램
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING : 주문 생성
+
+    PENDING --> CANCELLED : [결제 전 취소]<br/>사용자가 결제창 닫음 등
+
+    note right of PENDING
+        확정 데이터:
+        - 주문 정보 (orderId, orderItemId, orderNumber, orderedAt, totalAmount, quantity, occuredAt, sellerId)
+    end note
+    
+    PENDING --> ACCUMULATED : 결제 완료
+    note right of ACCUMULATED
+        확정 데이터:
+        - 결제 정보( paymentKey, transactionKey, paymentMethodType, paidAt)
+        - 금액 정보 (platformFee, pgFee, settlementAmount)
+        - 예상 정산일 (expectedDate)
+    end note
+
+    %% 2. 결제 후 취소 (새로운 - 객체 생성 트리거)
+    ACCUMULATED --> CANCEL_ITEM : [취소 이벤트 발생]
+    READY --> CANCEL_ITEM : [취소 이벤트 발생]
+    IN_PROGRESS --> CANCEL_ITEM : [취소 이벤트 발생]
+    COMPLETED --> CANCEL_ITEM : [취소 이벤트 발생]
+
+    state CANCEL_ITEM <<choice>>
+    CANCEL_ITEM : 마이너스(-) 금액의 신규 객체 생성
+    note right of CANCEL_ITEM
+        추가 초기 데이터:
+        - 원천 정산 ID (originId)
+        - 정산 금액 ((negative) settlementAmount)
+        - 취소 시각 (cancelledAt)
+    end note
+    
+    note right of CANCELLED
+        - 정산 시 무시
+    end note
+    
+    ACCUMULATED --> READY : 구매 확정 (User/System)
+    note right of READY
+        - 구매 확정일 (comfirmedAt)
+    end note
+
+    READY --> IN_PROGRESS : 정산 배치 시작 (Scheduler)
+    note right of IN_PROGRESS
+        확정 데이터:
+        - 정산 ID (settlementId)
+        - 실제 정산 기준일 (settledDate)
+    end note
+
+    IN_PROGRESS --> COMPLETED : 송금 성공 (API Response)
+    note right of COMPLETED
+        - 실제 완료 시각 (completedAt)
+    end note
+```
+
 ---
 
 ## 2.2 상태 전환 흐름 (State Transition)
